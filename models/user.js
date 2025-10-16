@@ -16,14 +16,6 @@ const User = sequelize.define(
       allowNull: false,
       unique: true,
     },
-    firstName: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
-    lastName: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
     email: {
       type: DataTypes.STRING,
       allowNull: false,
@@ -35,16 +27,6 @@ const User = sequelize.define(
     },
     password: {
       type: DataTypes.STRING,
-      allowNull: false,
-    },
-    status: {
-      type: DataTypes.ENUM('Active', 'Inactive'),
-      defaultValue: 'Active',
-      allowNull: true,
-    },
-    statusLDAP: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
       allowNull: false,
     },
     createdBy: {
@@ -88,21 +70,5 @@ const User = sequelize.define(
     paranoid: true,
   }
 );
-User.associate = (models) => {
-  User.belongsToMany(models.Role, {
-    through: models.UserRole,
-    foreignKey: 'userId',
-    as: 'userRoles',
-  });
 
-  User.belongsToMany(models.Room, {
-    through: models.UserRoom,
-    foreignKey: 'userId',
-    otherKey: 'roomId',
-    as: 'userRooms',
-  });
-
-  User.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creator' });
-  User.belongsTo(models.User, { foreignKey: 'updatedBy', as: 'updater' });
-};
 module.exports = User;

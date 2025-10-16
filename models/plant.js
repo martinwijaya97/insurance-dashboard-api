@@ -85,13 +85,6 @@ const Plant = sequelize.define(
 Plant.associate = (models) => {
   Plant.belongsTo(models.Company, { foreignKey: 'companyId', as: 'company' });
 
-  Plant.hasMany(models.Scale, { foreignKey: 'plantId', as: 'scale' });
-
-  Plant.hasMany(models.ProductionOrder, {
-    foreignKey: 'plantId',
-    as: 'productionOrder',
-  });
-
   Plant.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creator' });
   Plant.belongsTo(models.User, { foreignKey: 'updatedBy', as: 'updater' });
 };

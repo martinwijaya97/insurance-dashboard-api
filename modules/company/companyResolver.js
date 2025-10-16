@@ -1,15 +1,11 @@
 const { ApolloError } = require('apollo-server');
 const { combineResolvers } = require('graphql-resolvers');
 const Joi = require('joi');
-const { Sequelize } = require('sequelize');
 const apolloErrorCodes = require('../../constants/apolloErrorCodes');
 const pageMinCheckAndPageSizeMax = require('../../middlewares/pageMinCheckAndPageSizeMax');
 const { joiErrorCallback } = require('../../helpers/errorHelper');
 const definedSearch = require('../../helpers/definedSearch');
-const Company = require('../../models/company');
-const Plant = require('../../models/plant');
 const hasPermission = require('../../middlewares/hasPermission');
-// const { User } = require('../../models');
 
 const validationSchemas = {
   companyCreate: Joi.object({
@@ -48,7 +44,8 @@ module.exports = {
           search = null,
           sort = { columnName: 'createdAt', sortOrder: 'DESC' },
           filter,
-        }
+        },
+        { models }
       ) => {
         try {
           let whereClause = {};
@@ -64,11 +61,11 @@ module.exports = {
             whereClause.status = filter.status;
           }
 
-          const countResult = await Company.count({
+          const countResult = await models.Company.count({
             where: whereClause,
           });
 
-          const result = await Company.findAll({
+          const result = await models.Company.findAll({
             where: whereClause,
             order: [
               [sort.columnName, sort.sortOrder],
@@ -77,9 +74,17 @@ module.exports = {
             limit: pageSize,
             offset: page * pageSize,
             include: [
-              { model: User, as: 'creator', attributes: ['id', 'username'] },
-              { model: User, as: 'updater', attributes: ['id', 'username'] },
-              { model: Plant, as: 'plants' },
+              {
+                model: models.User,
+                as: 'creator',
+                attributes: ['id', 'username'],
+              },
+              {
+                model: models.User,
+                as: 'updater',
+                attributes: ['id', 'username'],
+              },
+              { model: models.Plant, as: 'plants' },
             ],
           });
 
@@ -100,13 +105,13 @@ module.exports = {
 
     companyDetail: combineResolvers(
       // hasPermission('company.read'),
-      async (_, { id }) => {
+      async (_, { id }, { models }) => {
         try {
-          const company = await Company.findByPk(id, {
+          const company = await models.Company.findByPk(id, {
             include: [
-              { model: User, as: 'creator' },
-              { model: User, as: 'updater' },
-              { model: Plant, as: 'plants' },
+              { model: models.User, as: 'creator' },
+              { model: models.User, as: 'updater' },
+              { model: models.Plant, as: 'plants' },
             ],
           });
 
@@ -127,14 +132,14 @@ module.exports = {
   Mutation: {
     companyCreate: combineResolvers(
       // hasPermission('company.create'),
-      async (_, { input }, { user }) => {
+      async (_, { input }, { user, models }) => {
         console.log('MARTIN', user);
         validateInput(validationSchemas.companyCreate, input);
 
-        const transaction = await Company.sequelize.transaction();
+        const transaction = await models.sequelize.transaction();
 
         try {
-          const existingCompany = await Company.findOne({
+          const existingCompany = await models.Company.findOne({
             where: { code: input.code },
           });
           if (existingCompany) {
@@ -146,7 +151,9 @@ module.exports = {
 
           input.createdBy = parseInt(user.id, 10);
           input.updatedBy = parseInt(user.id, 10);
-          const newCompany = await Company.create(input, { transaction });
+          const newCompany = await models.Company.create(input, {
+            transaction,
+          });
           await transaction.commit();
           return newCompany;
         } catch (err) {
@@ -158,13 +165,13 @@ module.exports = {
 
     companyUpdate: combineResolvers(
       hasPermission('company.update'),
-      async (_, { id, input }, { user }) => {
+      async (_, { id, input }, { user, models }) => {
         validateInput(validationSchemas.companyUpdate, { id, ...input });
 
-        const transaction = await Company.sequelize.transaction();
+        const transaction = await models.sequelize.transaction();
 
         try {
-          const company = await Company.findByPk(id);
+          const company = await models.Company.findByPk(id);
           if (!company) {
             throw new ApolloError(
               'Company not found',
@@ -172,10 +179,10 @@ module.exports = {
             );
           }
 
-          const existingCompany = await Company.findOne({
+          const existingCompany = await models.Company.findOne({
             where: {
               code: input.code,
-              id: { [Sequelize.Op.ne]: id },
+              id: { [models.Sequelize.Op.ne]: id },
             },
           });
 
@@ -200,13 +207,13 @@ module.exports = {
 
     companyDelete: combineResolvers(
       hasPermission('company.delete'),
-      async (_, { id }, { user }) => {
+      async (_, { id }, { user, models }) => {
         validateInput(validationSchemas.companyDelete, { id });
 
-        const transaction = await Company.sequelize.transaction();
+        const transaction = await models.sequelize.transaction();
 
         try {
-          const company = await Company.findByPk(id, { transaction });
+          const company = await models.Company.findByPk(id, { transaction });
           if (!company) {
             throw new ApolloError(
               'Company not found',
@@ -214,7 +221,7 @@ module.exports = {
             );
           }
 
-          const associatedPlants = await Plant.findOne({
+          const associatedPlants = await models.Plant.findOne({
             where: { companyId: id },
           });
 
